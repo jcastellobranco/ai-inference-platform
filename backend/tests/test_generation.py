@@ -80,12 +80,12 @@ def test_no_evidence_must_not_call_model(monkeypatch):
     assert result["mode"]=="insufficient_evidence"
     assert result["citations"]==[]
 
-def test_generation_rejects_unapproved_provider_before_network(monkeypatch):
-    monkeypatch.setenv("GENERATION_API_URL", "https://models.example.test/v1")
+def test_generation_rejects_insecure_provider_before_network(monkeypatch):
+    monkeypatch.setenv("GENERATION_API_URL", "http://models.example.test/v1")
     monkeypatch.setenv("GENERATION_API_KEY", "model-secret")
     monkeypatch.setenv("GENERATION_MODEL", "test-model")
     def unexpected_request(req):
         raise AssertionError("Disallowed provider must never be contacted")
-    with pytest.raises(RuntimeError, match="api.openai.com"):
+    with pytest.raises(RuntimeError, match="https://"):
         asyncio.run(generate_answer("Where?", EVIDENCE,
                                     transport=httpx.MockTransport(unexpected_request)))

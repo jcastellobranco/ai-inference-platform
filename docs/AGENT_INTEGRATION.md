@@ -85,13 +85,14 @@ Configure the root `.env` (do not commit secrets):
 
 ```dotenv
 RAG_GENERATION_ENABLED=true
+GENERATION_PROVIDER=openai        # or anthropic
 GENERATION_API_URL=https://api.openai.com/v1
 GENERATION_API_KEY=<your-provider-key>
 GENERATION_MODEL=<your-supported-chat-model>
 GENERATION_MAX_OUTPUT_TOKENS=500
 ```
 
-The existing adapter currently requires the OpenAI HTTPS endpoint shown above. Recreate the worker after changing these values:
+Any OpenAI-compatible HTTPS endpoint works with `GENERATION_PROVIDER=openai`; use `GENERATION_PROVIDER=anthropic` for Claude (see the README's *Optional LLM generation* section). Recreate the worker after changing these values:
 
 ```bash
 docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml -f docker-compose.agents.yml up -d --build --force-recreate worker frontend

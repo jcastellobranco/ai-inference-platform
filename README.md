@@ -176,15 +176,32 @@ For document ingestion, use the authenticated knowledge API or the [integrated s
 
 ## Optional LLM generation
 
-Default mode is extractive, not a generated answer. To enable an OpenAI-compatible provider, set these values in your local `.env`:
+Default mode is extractive, not a generated answer. Generation is provider-agnostic: `GENERATION_PROVIDER` picks the protocol and the other variables point it at any vendor. Set these in your local `.env`.
+
+Any OpenAI-compatible `/chat/completions` API (OpenAI, Groq, OpenRouter, Together, Gemini's OpenAI endpoint, ...):
 
 ```dotenv
 RAG_GENERATION_ENABLED=true
+GENERATION_PROVIDER=openai
 GENERATION_API_URL=https://api.openai.com/v1
 GENERATION_API_KEY=your-private-provider-key
 GENERATION_MODEL=gpt-4.1-mini
 GENERATION_MAX_OUTPUT_TOKENS=500
 ```
+
+Claude, through the native Messages API and the official `anthropic` SDK:
+
+```dotenv
+RAG_GENERATION_ENABLED=true
+GENERATION_PROVIDER=anthropic
+GENERATION_API_URL=            # optional, defaults to https://api.anthropic.com
+GENERATION_API_KEY=sk-ant-...
+GENERATION_MODEL=claude-haiku-5-5
+GENERATION_MAX_OUTPUT_TOKENS=500
+GENERATION_EFFORT=low          # low | medium | high | xhigh | max
+```
+
+`GENERATION_API_URL` must be an `https://` base URL without embedded credentials, query string or fragment.
 
 Recreate the worker after changing its environment:
 
@@ -193,7 +210,7 @@ docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml 
   up -d --build --force-recreate worker
 ```
 
-The provider may incur API usage charges; a ChatGPT subscription does not automatically include API credits. Citation-format checks are **not** proof of factual accuracy.
+The provider may incur API usage charges; ChatGPT and Claude.ai subscriptions do not include API credits. Citation-format checks are **not** proof of factual accuracy.
 
 ## Tests, logs and updates
 
