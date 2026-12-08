@@ -1,0 +1,61 @@
+name: ATLAS integrated smoke
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'docker-compose.*.yml'
+      - '.github/workflows/integration-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      # Generated first so every later step, including failure diagnostics,
+      # can interpolate the Compose files.
+      - name: Generate ephemeral integration secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in JWT_SECRET RAG_API_KEY EVAL_API_KEY; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          value="$(openssl rand -hex 24)"
+          echo "::add-mask::$value"
+          echo "RAG_DB_OWNER_PASSWORD=$value" >> "$GITHUB_ENV"
+      - name: Checkout inference platform
+        uses: actions/checkout@v4
+        with:
+          path: ai-inference-platform
+      # Sibling services are public repositories: the default token suffices.
+      - name: Checkout RAG service
+        uses: actions/checkout@v4
+        with:
+          repository: jcastellobranco/rag-document-intelligence
+          path: rag-document-intelligence
+      - name: Checkout evaluation service
+        uses: actions/checkout@v4
+        with:
+          repository: jcastellobranco/llm-evaluation-observability
+          path: llm-evaluation-observability
+      - name: Start integrated services
+        working-directory: ai-inference-platform
+        run: docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml up -d --build
+      - name: Run RAG to worker to evaluation smoke
+        working-directory: ai-inference-platform
+        run: docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml --profile smoke run --rm integration-smoke
+      - name: Capture diagnostics on failure
+        if: failure()
+        working-directory: ai-inference-platform
+        run: docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml logs --tail 200
+      - name: Stop services
+        if: always()
+        working-directory: ai-inference-platform
+        run: docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml down
