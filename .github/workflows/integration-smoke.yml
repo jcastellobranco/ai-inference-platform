@@ -8,36 +8,43 @@ on:
       - 'docker-compose.*.yml'
       - '.github/workflows/integration-smoke.yml'
 
+permissions:
+  contents: read
+
 jobs:
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      # Generated first so every later step, including failure diagnostics,
+      # can interpolate the Compose files.
+      - name: Generate ephemeral integration secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in JWT_SECRET RAG_API_KEY EVAL_API_KEY; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          value="$(openssl rand -hex 24)"
+          echo "::add-mask::$value"
+          echo "RAG_DB_OWNER_PASSWORD=$value" >> "$GITHUB_ENV"
       - name: Checkout inference platform
         uses: actions/checkout@v4
         with:
           path: ai-inference-platform
+      # Sibling services are public repositories: the default token suffices.
       - name: Checkout RAG service
         uses: actions/checkout@v4
         with:
           repository: jcastellobranco/rag-document-intelligence
-          token: ${{ secrets.ATLAS_CROSS_REPO_TOKEN }}
           path: rag-document-intelligence
       - name: Checkout evaluation service
         uses: actions/checkout@v4
         with:
           repository: jcastellobranco/llm-evaluation-observability
-          token: ${{ secrets.ATLAS_CROSS_REPO_TOKEN }}
           path: llm-evaluation-observability
-      - name: Generate ephemeral integration secrets
-        working-directory: ai-inference-platform
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "RAG_DB_OWNER_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-          echo "RAG_API_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "EVAL_API_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Start integrated services
         working-directory: ai-inference-platform
         run: docker compose -f docker-compose.fullstack.yml -f docker-compose.integrated.yml up -d --build
